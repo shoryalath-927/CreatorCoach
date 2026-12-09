@@ -1,0 +1,122 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: creator-coach
+  config:
+    # Local secrets live in backend/.env (git-ignored). Real environment variables still win.
+    import: optional:file:.env[.properties]
+  servlet:
+    multipart:
+      # Reel Studio own-voice clip uploads
+      max-file-size: 25MB
+      max-request-size: 26MB
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/creator_coach?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:coach}
+    password: ${DB_PASSWORD:coach}
+  flyway:
+    # Production: Flyway owns the schema. baseline-on-migrate handles DBs that existed
+    # before Flyway was introduced (baseline marks V1 as already applied).
+    baseline-on-migrate: true
+    baseline-version: 1
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: true
+    properties:
+      hibernate.jdbc.time_zone: UTC
+
+  ai:
+    model:
+      # Uses Groq via OpenAI-compatible endpoint. Set GROQ_API_KEY to enable.
+      chat: ${AI_CHAT_PROVIDER:openai}
+      embedding: none
+      image: none
+      audio.speech: none
+      audio.transcription: none
+      moderation: none
+    openai:
+      # Accepts GROQ_API_KEY directly — no need to rename to OPENAI_API_KEY
+      api-key: ${GROQ_API_KEY:}   # set in backend/.env or as an env var
+      # Groq OpenAI-compatible endpoint
+      base-url: ${OPENAI_BASE_URL:https://api.groq.com/openai}
+      chat:
+        options:
+          model: ${AI_MODEL:qwen/qwen3.8-27b}
+          temperature: 0.3
+
+
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:4200}
+  display-zone: Asia/Kolkata
+  instagram:
+    client-id: ${IG_CLIENT_ID:}
+    client-secret: ${IG_CLIENT_SECRET:}
+    redirect-uri: ${IG_REDIRECT_URI:http://localhost:8080/api/auth/instagram/callback}
+    graph-version: ${IG_GRAPH_VERSION:v23.0}
+    # Zone of online_followers hour buckets. Check against the Instagram app's "Most active times" and adjust.
+    online-followers-zone: ${IG_ONLINE_FOLLOWERS_ZONE:America/Los_Angeles}
+    max-media-pages: 4
+    # Newer Meta apps only offer "Unified login" (Facebook Login for Business). Put the configuration id
+    # from Use cases > Instagram API > API setup with Unified login here; leave empty for Instagram login.
+    config-id: ${IG_CONFIG_ID:}
+  security:
+    # Base64 32-byte key. Generate: openssl rand -base64 32
+    token-encryption-key: ${TOKEN_ENCRYPTION_KEY:}
+  sync:
+    checkpoints-hours: [1, 3, 6, 24, 48, 72, 168]
+    benchmark-peer-count: 20
+  feedback:
+    # 1=manual 2=assisted 3=learning. Auto-advances past 10 and 25 reels.
+    stage: ${FEEDBACK_STAGE:1}
+  ai:
+    report-language: ${REPORT_LANGUAGE:simple English}
+  studio:
+    # Python render worker (render-worker/), see README "Reel Studio"
+    worker-url: ${RENDER_WORKER_URL:http://localhost:8001}
+    default-speaker: ${TTS_SPEAKER:shubh}
+  jobs:
+    sync-cron: "0 */30 * * * *"
+    follower-hours-cron: "0 30 3 * * *"
+    token-refresh-cron: "0 0 4 * * *"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  level:
+    com.creatorcoach: INFO
+    com.creatorcoach.feedback.ScriptService: DEBUG
+
+---
+# Local development without MySQL: mvn spring-boot:run -Dspring-boot.run.profiles=dev
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:h2:file:./data/creator-coach;MODE=MySQL;AUTO_SERVER=TRUE
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+  flyway:
+    # H2 dev: let ddl-auto create/update tables; Flyway only runs the rulebook loader.
+    # Switch to enabled=true once migrating to a persistent MySQL dev DB.
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+
+app:
+  security:
+    # DEV ONLY. Never use this key in production.
+    token-encryption-key: ${TOKEN_ENCRYPTION_KEY:ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE=}

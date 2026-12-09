@@ -1,0 +1,184 @@
+# Rulebook v2 — evidence-based, per-account Bayesian posteriors.
+# Spec fields (stage/type/statement/checkExpr/fix) drive SpEL evaluation.
+# Bayesian fields (gene/compliantValues/targetMetric/priorMean/priorStrength/hard) drive RuleLearnerService.
+# The loader upserts spec+prior fields on restart; evidence (alpha/beta in rule_state) is never touched.
+
+rules:
+
+  - id: R-001
+    stage: hook
+    type: hard
+    hard: true
+    gene: first_frame_density
+    compliantValues: ["text+visual"]
+    targetMetric: PASS_3S
+    priorMean: 0.75
+    priorStrength: 4
+    statement: >
+      First frame shows the full hook text and the key visual, with no word-by-word reveal in the first second.
+    checkExpr: "genome.firstFrameDensity == 'text+visual'"
+    fix:
+      gene: first_frame_density
+      set: "text+visual"
+    createdFromReel: cicd-v2-2026-12-05
+
+  - id: R-002
+    stage: hook
+    type: soft
+    hard: false
+    gene: hook_type
+    compliantValues: ["conflict_first", "result_first", "bold_claim"]
+    targetMetric: PASS_3S
+    priorMean: 0.6
+    priorStrength: 2
+    statement: >
+      Open with the conflict or result (a red failed test, "site down"), not a question set-up.
+    checkExpr: >
+      genome.hookType == 'conflict_first'
+      or genome.hookType == 'result_first'
+      or genome.hookType == 'bold_claim'
+    fix:
+      gene: hook_type
+      set: "conflict_first"
+    createdFromReel: cicd-v2-2026-12-05
+
+  - id: R-003
+    stage: hold
+    type: hard
+    hard: true
+    gene: duration_bucket
+    compliantValues: ["21-35s", "36-50s"]
+    targetMetric: AVG_WATCH_RATIO
+    priorMean: 0.7
+    priorStrength: 3
+    statement: >
+      Accounts under 1K followers: 30–40 s; anything over 45 s becomes a series.
+    checkExpr: "genome.lengthSec <= 40"
+    fix:
+      gene: length_bucket
+      set: "21-35"
+    createdFromReel: cicd-v2-2026-12-05
+
+  - id: R-004
+    stage: hold
+    type: soft
+    hard: false
+    gene: setup_share
+    compliantValues: ["<=0.15"]
+    targetMetric: AVG_WATCH_RATIO
+    priorMean: 0.65
+    priorStrength: 3
+    statement: >
+      Setup (problem + context) ≤ 15% of the length.
+    checkExpr: "genome.setupShare <= 0.15"
+    fix:
+      gene: setup_share
+      set: "<= 0.15"
+
+  - id: R-005
+    stage: value
+    type: hard
+    hard: true
+    gene: payoff_position
+    compliantValues: ["<=0.3", "<=0.4", "<=0.5"]
+    targetMetric: SAVE_RATE
+    priorMean: 0.7
+    priorStrength: 3
+    statement: >
+      The most saveable moment (answer card, "aha") starts before 50% of the length
+      and before the estimated stayer drop-off.
+    checkExpr: "genome.payoffPosition <= 0.5 and genome.payoffSec < metrics.stayerWatchSec"
+    fix:
+      gene: payoff_position
+      set: "<= 0.4"
+    createdFromReel: cicd-v2-2026-12-05
+
+  - id: R-006
+    stage: hold
+    type: soft
+    hard: false
+    gene: concepts_per_reel
+    compliantValues: ["1"]
+    targetMetric: AVG_WATCH_RATIO
+    priorMean: 0.7
+    priorStrength: 3
+    statement: >
+      One concept per reel.
+    checkExpr: "genome.conceptsPerReel == 1"
+    fix:
+      gene: concepts_per_reel
+      set: "1"
+
+  - id: R-007
+    stage: value
+    type: soft
+    hard: false
+    gene: share_trigger
+    compliantValues: ["tag_a_friend", "send_to_someone"]
+    targetMetric: SHARE_RATE
+    priorMean: 0.6
+    priorStrength: 2
+    statement: >
+      End with a share trigger ("send to a friend who...") when share rate < half the save rate.
+    checkExpr: "genome.shareTrigger != 'none'"
+    fix:
+      gene: share_trigger
+      set: "send_to_friend"
+    createdFromReel: cicd-v2-2026-12-05
+
+  - id: R-008
+    stage: discovery
+    type: hard
+    hard: true
+    gene: cover_frame
+    compliantValues: ["hook"]
+    targetMetric: VIEWS_24H
+    priorMean: 0.7
+    priorStrength: 3
+    statement: >
+      Cover comes from the hook frame, never the last 20%.
+    checkExpr: "genome.coverFrame == 'hook'"
+    fix:
+      gene: cover_frame
+      set: "hook"
+    createdFromReel: cicd-v2-2026-12-05
+
+  - id: R-009
+    stage: hold
+    type: soft
+    hard: false
+    gene: voice_pace_wps
+    compliantValues: ["3-3.5", ">3.5"]
+    targetMetric: AVG_WATCH_RATIO
+    priorMean: 0.6
+    priorStrength: 2
+    statement: >
+      Voice >= 3 words/sec; a scene never holds still > 0.5 s after its line.
+    checkExpr: "genome.voicePaceWps >= 3.0 and genome.maxHoldSec <= 0.5"
+    fix:
+      gene: voice_pace_wps
+      set: ">= 3.0"
+
+  - id: R-010
+    stage: value
+    type: keep
+    hard: false
+    gene: concrete_visual
+    compliantValues: ["true"]
+    targetMetric: SAVE_RATE
+    priorMean: 0.7
+    priorStrength: 3
+    statement: >
+      Keep: concrete visuals (cubes, red failure) and a ready interview answer card, which drive saves.
+    checkExpr: "genome.hasConcreteVisual and genome.hasAnswerCard"
+    fix: ~
+    createdFromReel: cicd-v2-2026-12-05
+
+  - id: R-011
+    stage: process
+    type: process
+    hard: true
+    statement: >
+      Judge at 24 h; never delete or re-upload because of an early plateau.
+    checkExpr: "true"
+    fix: ~

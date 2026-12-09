@@ -1,0 +1,10 @@
+fastapi==0.115.12
+uvicorn[standard]==0.30.6
+pydantic>=2.8,<3
+pycairo>=1.26
+numpy>=1.26
+Pillow>=10.4
+httpx>=0.27
+python-multipart>=0.0.9
+rq>=1.16
+redis>=5.0
